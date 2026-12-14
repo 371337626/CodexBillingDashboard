@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Codex 计费看板</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-block">
+        <div class="brand-mark" aria-hidden="true">C</div>
+        <div>
+          <h1>Codex 计费看板</h1>
+          <div class="status-lines">
+            <p id="dataStatus">本地日志：正在读取…</p>
+            <p id="pricingStatus">官方价格：等待核对</p>
+          </div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="openSessionsButton" class="button button-secondary" type="button">日志目录</button>
+        <button id="pricingButton" class="button button-secondary" type="button">价格详情</button>
+        <button id="exportButton" class="button button-secondary" type="button">导出 CSV</button>
+        <button id="refreshButton" class="button button-primary" type="button">
+          <span class="refresh-icon" aria-hidden="true">↻</span>
+          刷新
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero-row" aria-label="当前计费状态">
+        <article class="mode-panel">
+          <div class="panel-label">主会话最新模式</div>
+          <div class="mode-line">
+            <span id="currentMode" class="mode-value mode-unknown">未知</span>
+            <span id="currentModel" class="model-tag">--</span>
+          </div>
+          <div id="modeChangedAt" class="panel-note">等待日志中的 tier 事件</div>
+        </article>
+        <article class="rule-panel">
+          <div class="rule-copy">
+            <div class="panel-label">计费边界</div>
+            <strong id="effectiveAt">2026-07-30 08:16:08</strong>
+            <span>之前全部 Standard；之后只按实际 priority / fast 事件切换。</span>
+          </div>
+          <div class="rule-legend" aria-label="模式图例">
+            <span><i class="legend-dot standard-dot"></i>Standard</span>
+            <span><i class="legend-dot fast-dot"></i>Fast</span>
+          </div>
+        </article>
+      </section>
+
+      <section class="toolbar scope-toolbar" aria-label="统计口径">
+        <div class="scope-copy">
+          <strong id="scopeTitle">近 7 天统计</strong>
+          <span id="scopeDescription">总 Token、费用、图表和每日明细同步更新</span>
+        </div>
+        <div class="scope-controls">
+          <div class="control-field">
+            <span>图表分组</span>
+            <div class="segmented-control" role="group" aria-label="图表分组">
+              <button type="button" data-mode="day" class="segment-button active">日</button>
+              <button type="button" data-mode="week" class="segment-button">周</button>
+              <button type="button" data-mode="month" class="segment-button">月</button>
+            </div>
+          </div>
+          <label class="range-field">
+            <span>统计范围</span>
+            <select id="rangeSelect">
+              <option value="7" selected>近 7 天</option>
+              <option value="30">近 30 天</option>
+              <option value="90">近 90 天</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <section class="metric-grid" aria-label="汇总指标">
+        <article class="metric-card">
+          <span>范围内总 Token</span>
+          <strong id="totalTokens">--</strong>
+          <small id="requestCount">-- 个请求</small>
+        </article>
+        <article class="metric-card cost-card">
+          <span>范围内预估费用</span>
+          <div class="cost-value-line">
+            <strong id="totalCost">--</strong>
+            <button id="unknownCostButton" class="info-button hidden" type="button" aria-label="查看未计价费用说明" aria-expanded="false">i</button>
+          </div>
+          <small id="costCaption">单价见价格详情</small>
+          <div id="unknownCostPopover" class="cost-popover hidden" role="status"></div>
+        </article>
+        <article class="metric-card standard-card">
+          <span>Standard</span>
+          <strong id="standardTokens">--</strong>
+          <small id="standardCost" class="cost-highlight">--</small>
+        </article>
+        <article class="metric-card fast-card">
+          <span>Fast</span>
+          <strong id="fastTokens">--</strong>
+          <small id="fastCost" class="cost-highlight">--</small>
+        </article>
+      </section>
+
+      <section class="content-grid">
+        <article class="surface trend-surface">
+          <div class="section-heading">
+            <div>
+              <h2>Token 与费用趋势</h2>
+              <p>各周期 Standard / Fast Token 构成</p>
+            </div>
+            <div class="chart-selection">
+              <span id="periodCount" class="quiet-badge">0 个周期</span>
+              <strong id="selectedPeriodLabel">暂无选择</strong>
+              <span id="selectedPeriodMetrics">-- Token · --</span>
+            </div>
+          </div>
+          <div id="trendChart" class="trend-chart" role="list" aria-label="Token 趋势"></div>
+          <div id="emptyChart" class="empty-state hidden">当前范围没有 Token 记录</div>
+        </article>
+
+        <aside class="surface split-surface">
+          <div class="section-heading compact-heading">
+            <div>
+              <h2>所选周期模式构成</h2>
+              <p id="shareSubtitle">当前选择 · Token 与费用</p>
+            </div>
+          </div>
+          <div id="modeComparison" class="mode-comparison" aria-label="Standard 与 Fast 对比">
+            <div class="comparison-row comparison-standard">
+              <div class="comparison-heading">
+                <span><i class="legend-dot standard-dot"></i>Standard</span>
+                <strong id="standardSharePercent">0.0%</strong>
+              </div>
+              <div class="comparison-track"><span id="standardShareBar"></span></div>
+              <div class="comparison-values"><strong id="standardShareTokens">--</strong><span id="standardShareCost" class="cost-highlight">--</span></div>
+            </div>
+            <div class="comparison-row comparison-fast">
+              <div class="comparison-heading">
+                <span><i class="legend-dot fast-dot"></i>Fast</span>
+                <strong id="fastSharePercent">0.0%</strong>
+              </div>
+              <div class="comparison-track"><span id="fastShareBar"></span></div>
+              <div class="comparison-values"><strong id="fastShareTokens">--</strong><span id="fastShareCost" class="cost-highlight">--</span></div>
+            </div>
+            <div class="selected-cost-row comparison-total">
+              <span>总费用</span>
+              <strong id="selectedTotalCost" class="cost-highlight">--</strong>
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      <section class="surface detail-surface">
+        <div class="section-heading">
+          <div>
+            <h2 id="detailTitle">每日明细</h2>
+            <p id="detailSubtitle">点击任意一行查看当天计费分段</p>
+          </div>
+          <div id="selectedCost" class="detail-total">--</div>
+        </div>
+        <div class="daily-table-wrap">
+          <table class="daily-table">
+            <colgroup><col><col><col><col><col><col><col><col><col><col></colgroup>
+            <thead>
+              <tr>
+                <th>日期</th>
+                <th class="numeric">总 Token</th>
+                <th class="numeric">输入</th>
+                <th class="numeric">输出</th>
+                <th class="numeric">缓存</th>
+                <th class="numeric">缓存命中率</th>
+                <th class="numeric">推理</th>
+                <th class="numeric">Standard</th>
+                <th class="numeric">Fast</th>
+                <th class="numeric">请求数</th>
+                <th class="numeric">费用</th>
+              </tr>
+            </thead>
+            <tbody id="detailBody">
+              <tr><td colspan="11" class="table-empty">暂无数据</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <dialog id="segmentDialog" class="segment-dialog">
+        <div class="dialog-heading">
+          <div>
+            <h2 id="segmentTitle">计费分段详情</h2>
+            <p id="segmentSubtitle">--</p>
+          </div>
+          <div class="dialog-actions">
+            <strong id="segmentCost" class="detail-total">--</strong>
+            <button id="closeSegmentButton" class="button button-secondary" type="button">关闭</button>
+          </div>
+        </div>
+        <div class="table-wrap dialog-table-wrap">
+          <table class="segment-table">
+            <colgroup><col><col><col><col><col><col><col><col><col><col><col></colgroup>
+            <thead>
+              <tr>
+                <th>模式</th>
+                <th>时间段</th>
+                <th>模型</th>
+                <th class="numeric">总 Token</th>
+                <th class="numeric">输入</th>
+                <th class="numeric">输出</th>
+                <th class="numeric">缓存</th>
+                <th class="numeric">缓存命中率</th>
+                <th class="numeric">推理</th>
+                <th class="numeric">费用</th>
+              </tr>
+            </thead>
+            <tbody id="segmentBody">
+              <tr><td colspan="10" class="table-empty">暂无数据</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </dialog>
+
+      <dialog id="pricingDialog" class="segment-dialog pricing-dialog">
+        <div class="dialog-heading">
+          <div>
+            <h2>模型价格详情</h2>
+            <p id="pricingSubtitle">单位：美元 / 1M Token；按当前统计范围显示有效价格</p>
+          </div>
+          <div class="dialog-actions">
+            <button id="pricingRefreshButton" class="button button-secondary" type="button">
+              <span class="refresh-icon" aria-hidden="true">↻</span>
+              刷新
+            </button>
+            <button id="closePricingButton" class="button button-secondary" type="button">关闭</button>
+          </div>
+        </div>
+        <div class="billing-formula" aria-label="价格计算公式">
+          <span>价格计算公式（单价：美元 / 1M Token）</span>
+          <strong>费用 = [(Input - Cached) × Input 单价 + Cached × Cached 单价 + Cache write × Cache write 单价 + Output × Output 单价] ÷ 1,000,000</strong>
+          <small>Reasoning 已包含在 Output 口径中，不重复计费；各分段按当日有效价格计算。</small>
+        </div>
+        <div class="table-wrap dialog-table-wrap">
+          <table class="pricing-table">
+            <thead>
+              <tr>
+                <th>状态</th>
+                <th>模型</th>
+                <th>模式</th>
+                <th>有效期</th>
+                <th class="numeric">Input</th>
+                <th class="numeric">Cached</th>
+                <th class="numeric">Cache write</th>
+                <th class="numeric">Output</th>
+              </tr>
+            </thead>
+            <tbody id="pricingBody">
+              <tr><td colspan="8" class="table-empty">暂无价格</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </dialog>
+
+      <footer>
+        <span id="footerStatus">本地读取，不上传日志</span>
+        <span id="diagnostics">--</span>
+      </footer>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>

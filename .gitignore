@@ -1,0 +1,31 @@
+# .NET build and publish output
+[Bb]in/
+[Oo]bj/
+
+# WebView2 browser profiles
+*.WebView2/
+
+# Visual Studio local state
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Local logs and generated billing exports
+*.log
+*.jsonl
+snapshot*.json
+billing*.csv
+Codex计费明细-*.csv
+
+# Local environment files and signing credentials
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+
+# Windows metadata
+Thumbs.db
+Desktop.ini
